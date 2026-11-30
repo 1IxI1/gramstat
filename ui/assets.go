@@ -13,7 +13,7 @@ import (
 //
 //go:embed index.html style.css favicon.svg ton-mark.svg world-map.svg
 //go:embed app.mjs scroll-brand.mjs account-types.mjs action-types.mjs catalogue.mjs charts.mjs data.mjs wire.mjs
-//go:embed time-ranges.mjs wallet-registry.mjs wallet-activations.mjs stake-registry.mjs validator-map.mjs
+//go:embed time-axis.mjs time-ranges.mjs wallet-registry.mjs wallet-activations.mjs stake-registry.mjs validator-map.mjs
 //go:embed fonts/InterVariable.woff2 fonts/InterVariable-Italic.woff2 fonts/OFL.txt
 var files embed.FS
 
