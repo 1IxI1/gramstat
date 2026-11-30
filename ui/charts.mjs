@@ -1,7 +1,10 @@
+import { timeAxisTicks } from './time-axis.mjs';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const exactNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 });
 const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 let nextChartId = 0;
+let axisMeasureContext;
 
 export function formatValue(value, unit = '') {
     if (!Number.isFinite(value)) return 'No reading';
@@ -50,13 +53,6 @@ export function formatDate(date, { seconds = false } = {}) {
     const value = new Date(date);
     if (!date || !Number.isFinite(value.getTime())) return 'unknown';
     return dateFormats[date.length > 10 ? seconds ? 'second' : 'minute' : 'day'].format(value).replace(', ', ' ');
-}
-
-export function formatAxisDate(date, { span, time, crossesYear } = {}) {
-    const options = time && span <= 2 * 86400000
-        ? { hour: '2-digit', minute: '2-digit', ...(span <= 600000 ? { second: '2-digit' } : {}) }
-        : { day: 'numeric', month: 'short', ...(span >= 90 * 86400000 || crossesYear ? { year: 'numeric' } : {}) };
-    return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(date));
 }
 
 export function sumReadings(values) {
@@ -311,6 +307,8 @@ export class TimeChart {
         const timeStart = this.config.time ? (this.config.rangeStart ?? timestamps[0]) : timestamps[0];
         const timeEnd = this.config.time ? (this.config.rangeEnd ?? timestamps.at(-1)) : timestamps.at(-1);
         const span = timeEnd - timeStart;
+        const timeScale = this.config.time || this.config.round;
+        const timeX = (at) => span > 0 ? left + (at - timeStart) / span * (right - left) : (left + right) / 2;
         const bucketBounds = (index) => {
             const date = new Date(timestamps[index]);
             const end = this.config.calendarMonths ? Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1)
@@ -321,8 +319,8 @@ export class TimeChart {
         const plottedTime = (index) => intervalBars || this.config.calendarMonths
             ? (bucketBounds(index)[0]+bucketBounds(index)[1])/2 : timestamps[index];
         const x = (index) =>
-            (this.config.round || this.config.time) && span > 0
-                ? left + ((plottedTime(index) - timeStart) / span) * (right - left)
+            timeScale && span > 0
+                ? timeX(plottedTime(index))
                 : left + ((index + 0.5) / this.rows.length) * (right - left);
         const y = (value) => primaryBottom - ((value - minimum) / (maximum - minimum)) * (primaryBottom - top);
         const rewardRows = this.rows.map((row) => ({ values: row.values.filter((_, i) => this.config.series[i].axis === 'right') }));
@@ -365,22 +363,22 @@ export class TimeChart {
                 this.svg.append(node('text', { x: right + 9, y: bottom + 3, class: 'axis-label reward-axis-label' }, '—'));
             }
         }
-        const tickIndices = [...new Set([0, Math.floor((this.rows.length - 1) / 2), this.rows.length - 1])];
-        const crossesYear = new Date(timeStart).getUTCFullYear() !== new Date(timeEnd).getUTCFullYear();
-        const ticks = this.config.rangeTicks
-            ? [0, 0.5, 1].map(fraction => ({ at: new Date(timeStart + fraction * Math.max(0, span - 1000)).toISOString(), x: left + fraction * (right - left) }))
-            : tickIndices.map(index => ({ at: this.rows[index].date, x: x(index) }));
+        const axis = node('g', { class: 'axis-label time-axis' });
+        this.svg.append(axis);
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(axis);
+        axisMeasureContext ??= document.createElement('canvas').getContext('2d');
+        if (axisMeasureContext) axisMeasureContext.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const ticks = timeAxisTicks({
+            start: timeStart,
+            end: this.config.time && this.config.rangeEnd != null ? timeEnd - 1 : timeEnd,
+            left, right, width,
+            project: timeScale ? timeX : (at) => x((at - timeStart) / 86400000),
+            measure: (label) => axisMeasureContext?.measureText(label).width ?? label.length * 8,
+            resolution: this.config.axisResolution ?? (timeScale ? undefined : 'day'),
+        });
         for (const tick of ticks) {
-            const tickX = tick.x;
-            this.svg.append(
-                node(
-                    'text',
-                    { x: tickX, y: height - footerHeight - 13,
-                        'text-anchor': tickX - left < 60 ? 'start' : right - tickX < 60 ? 'end' : 'middle',
-                        class: 'axis-label' },
-                    formatAxisDate(tick.at, { span, time: this.config.time, crossesYear }),
-                ),
-            );
+            if (tick.mark) axis.append(node('line', { x1: tick.x, x2: tick.x, y1: bottom, y2: bottom + 5, stroke: 'currentColor' }));
+            axis.append(node('text', { x: tick.labelX, y: bottom + 22, 'text-anchor': 'middle' }, tick.label));
         }
         if (!hasReadings) {
             this.svg.append(

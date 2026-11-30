@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CATALOGUE, periodDates } from './catalogue.mjs';
-import { buildRows, formatDate, formatAxisDate, formatTooltipExact, domain } from './charts.mjs';
+import { buildRows, formatDate, formatTooltipExact, domain } from './charts.mjs';
+import { timeAxisTicks } from './time-axis.mjs';
 import { decimal, readObservedMetrics, latestChainRange, supplySeries, inflationSeries, dailyAverage, rangeDurationLabel } from './data.mjs';
 
 const fixture = () => ({
@@ -103,14 +104,54 @@ test('date intervals cross months and years, with exclusive upper bounds', () =>
     assert.throws(() => readObservedMetrics({ ...fixture(), schemaVersion: 1 }));
 });
 
-test('x-axis dates include years on long or year-crossing ranges', () => {
-    const date = '2023-02-15T12:00:00Z';
-    assert.equal(formatAxisDate(date, { span: 7 * 86400000, time: true }), '15 Feb');
-    assert.equal(formatAxisDate(date, { span: 7 * 86400000, time: true, crossesYear: true }), '15 Feb 2023');
-    assert.equal(formatAxisDate(date, { span: 90 * 86400000, time: true }), '15 Feb 2023');
-    assert.equal(formatAxisDate(date, { span: 7 * 365 * 86400000, time: true }), '15 Feb 2023');
-    assert.equal(formatAxisDate(date, { span: 3600000, time: true }), '12:00');
-    assert.equal(formatAxisDate(date, { span: 300000, time: true }), '12:00:00');
+function axis(from, to, width, resolution) {
+    const start = Date.parse(from), end = Date.parse(to) - 1;
+    const left = 80, right = width - 24;
+    const measure = label => label.length * 7;
+    const ticks = timeAxisTicks({
+        start, end, width, left, right, resolution, measure,
+        project: at => left + (at - start) / (end - start) * (right - left),
+    });
+    let previousRight = 0;
+    for (const { at, x, label, labelX } of ticks) {
+        const half = measure(label) / 2;
+        assert.ok(at >= start && at <= end && x >= left && x <= right);
+        assert.ok(labelX - half >= previousRight && labelX + half <= width);
+        previousRight = labelX + half;
+    }
+    return ticks;
+}
+
+test('wide all-time axes show half-years; narrower axes use coarser calendar steps', () => {
+    const from = '2019-11-15', to = '2026-11-30';
+    const desktop = axis(from, to, 1200);
+    const tablet = axis(from, to, 670);
+    const phone = axis(from, to, 390);
+    assert.deepEqual(desktop.slice(0, 3).map(tick => tick.label), ['Jan 2020', 'Jul', 'Jan 2021']);
+    assert.deepEqual(tablet.slice(0, 3).map(tick => tick.label), ['2020', '2021', '2022']);
+    assert.deepEqual(phone.map(tick => tick.label), ['2020', '2022', '2024', '2026']);
+    assert.ok(desktop.length > tablet.length && tablet.length > phone.length);
+});
+
+test('monthly axes use true UTC month boundaries across February and the new year', () => {
+    const ticks = axis('2023-12-19', '2024-04-01', 650, 'month');
+    assert.deepEqual(ticks.map(tick => new Date(tick.at).toISOString().slice(0, 10)), ['2024-01-01', '2024-02-01', '2024-03-01']);
+    assert.deepEqual(ticks.map(tick => tick.label), ['Jan 2024', 'Feb', 'Mar']);
+    assert.ok(ticks[1].x - ticks[0].x > ticks[2].x - ticks[1].x);
+    const clipped = axis('2024-02-03', '2024-02-15', 320, 'month');
+    assert.equal(clipped.length, 1);
+    assert.equal(clipped[0].label, 'Feb 2024');
+    assert.equal(clipped[0].mark, false);
+});
+
+test('short time axes mark UTC midnight and use seconds when zoomed in', () => {
+    const hours = axis('2026-12-31T18:00Z', '2027-01-01T10:00Z', 850, 'hour');
+    assert.equal(hours[0].label, '31 Dec 2026, 18:00');
+    assert.ok(hours.some(tick => tick.label === '1 Jan 2027, 00:00'));
+    assert.ok(hours.some(tick => tick.label === '02:00'));
+    const seconds = axis('2026-11-30T11:59:57Z', '2026-11-30T12:00:03Z', 750);
+    assert.ok(seconds.some(tick => tick.label === '12:00:00'));
+    assert.deepEqual(axis('2026-11-30', '2026-12-01', 600, 'day').map(tick => tick.label), ['30 Nov 2026']);
 });
 
 test('Hamster Kombat listing marks the UTC day on wallet activations only', () => {

@@ -761,7 +761,9 @@ function render(group, roundsOnly = false, onlyID) {
                 state.legend.append(item);
         }
         const lastMonth = monthly && dates.length ? new Date(`${dates.at(-1)}T00:00:00Z`) : null;
-        state.chart?.update({ ...definition, series, loading, allSeriesHidden: isActivations ? series.length === 0 : isTotalActions ? excludedActions.size === ACTION_TYPES.length : allSeries.length > 0 && series.length === 0, periodLabel, time: temporal, calendarMonths: monthly || (isActivity && activityMode === 'monthly'),
+        const calendarMonths = monthly || (isActivity && activityMode === 'monthly');
+        const axisResolution = calendarMonths ? 'month' : isActivations ? 'day' : isActivity ? (activityMode === 'hourly' ? 'hour' : 'day') : undefined;
+        state.chart?.update({ ...definition, series, loading, allSeriesHidden: isActivations ? series.length === 0 : isTotalActions ? excludedActions.size === ACTION_TYPES.length : allSeries.length > 0 && series.length === 0, periodLabel, time: temporal, calendarMonths, axisResolution,
             annotations: definition.id === 'validator_geo' ? (validatorMap.snapshot ? [{
                 id: 'validator-map-snapshot', utime: validatorMap.snapshot.data_through - 1,
                 label: 'Map snapshot', color: 'var(--text)', clamp: true, position: 'bottom',
