@@ -493,15 +493,24 @@ for (const definition of visibleCharts) {
     card.append(heading, readout, surface, legend, status);
     if (definition.collapseDescription) {
         status.hidden = true;
-        const details = element('details', 'chart-method');
-        const summary = element('summary');
-        summary.append(
-            element('span', 'chart-method-show', 'Show details'),
-            element('span', 'chart-method-hide', 'Hide details'),
-        );
-        const description = element('p', 'chart-status');
+        const details = element('div', 'chart-method');
+        const preview = element('p', 'chart-status', definition.descriptionPreview);
+        const toggle = element('button', 'chart-method-link', 'Show details');
+        const description = element('p', 'chart-status chart-method-description');
+        description.id = `method-${definition.id}`;
+        description.hidden = true;
         writeChartDescription(description, definition);
-        details.append(summary, description);
+        toggle.type = 'button';
+        toggle.setAttribute('aria-controls', description.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.onclick = () => {
+            description.hidden = !description.hidden;
+            toggle.setAttribute('aria-expanded', String(!description.hidden));
+            toggle.textContent = description.hidden ? 'Show details' : 'Hide details';
+        };
+        if (definition.descriptionPreview) preview.append(' ');
+        preview.append(toggle);
+        details.append(preview, description);
         card.append(details);
     }
     if (definition.registryTerm) card.append(walletRegistry.description(definition));
