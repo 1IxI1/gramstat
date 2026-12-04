@@ -394,6 +394,19 @@ function element(tag, className, text) {
     return node;
 }
 
+function writeChartDescription(target, definition) {
+    let parts = [definition.description];
+    for (const [terms, tag] of [[definition.descriptionStrong, 'strong'], [definition.descriptionEmphasis, 'em']]) {
+        for (const term of Array.isArray(terms) ? terms : [terms]) {
+            if (!term) continue;
+            parts = parts.flatMap(part => typeof part === 'string'
+                ? part.split(term).flatMap((text, i) => i ? [element(tag, '', term), text] : [text])
+                : [part]);
+        }
+    }
+    target.replaceChildren(...parts);
+}
+
 const walletRegistry = createWalletRegistry(element);
 const stakeRegistry = createStakeRegistry(element);
 const validatorMap = new ValidatorMap($('validator-map'));
@@ -478,6 +491,19 @@ for (const definition of visibleCharts) {
     const legend = element('div', 'chart-legend');
     const status = element('p', 'chart-status');
     card.append(heading, readout, surface, legend, status);
+    if (definition.collapseDescription) {
+        status.hidden = true;
+        const details = element('details', 'chart-method');
+        const summary = element('summary');
+        summary.append(
+            element('span', 'chart-method-show', 'Show details'),
+            element('span', 'chart-method-hide', 'Hide details'),
+        );
+        const description = element('p', 'chart-status');
+        writeChartDescription(description, definition);
+        details.append(summary, description);
+        card.append(details);
+    }
     if (definition.registryTerm) card.append(walletRegistry.description(definition));
     if (definition.stakeRegistry) card.append(stakeRegistry.button());
     const grid = $(definition.container || `${definition.section}-charts`);
@@ -663,25 +689,17 @@ function render(group, roundsOnly = false, onlyID) {
         }
         const latestDetail = (latest ? series.find(s => s.details?.[latest.date])?.details[latest.date] || '' : '')
             .replace(/^Partial day\.\s*/, '');
+        const description = definition.collapseDescription ? '' : definition.description;
+        const fallback = definition.collapseDescription ? '' : latest ? latestDetail
+            : monthly ? 'Monthly history is being prepared.' : 'No covered observations in this interval.';
         state.status.textContent =
             (isSupply ? supplyError : isInflation ? inflationError : isAccounts ? accountsError : currentGroup === 'activity' ? sectionError : currentGroup === 'rounds' ? validatorsError : currentGroup === 'chain' ? chainError : '') ||
-            definition.unavailable ||
-            definition.description ||
-            (latest
-                ? latestDetail
-                : 'No covered observations in this interval.');
-        if (monthly) state.status.textContent = sectionError || (loading ? 'Loading monthly Activity…' : definition.monthlyDescription || definition.description || (latest ? latestDetail : 'Monthly history is being prepared.'));
-        if ((definition.descriptionStrong || definition.descriptionEmphasis) && state.status.textContent === definition.description) {
-            let parts = [definition.description];
-            for (const [terms, tag] of [[definition.descriptionStrong, 'strong'], [definition.descriptionEmphasis, 'em']]) {
-                for (const term of Array.isArray(terms) ? terms : [terms]) {
-                    if (!term) continue;
-                    parts = parts.flatMap(part => typeof part === 'string'
-                        ? part.split(term).flatMap((text, i) => i ? [element(tag, '', term), text] : [text])
-                        : [part]);
-                }
-            }
-            state.status.replaceChildren(...parts);
+            definition.unavailable || description || fallback;
+        if (monthly) state.status.textContent = sectionError || (loading ? 'Loading monthly Activity…' : definition.monthlyDescription || description || fallback);
+        if (definition.collapseDescription) {
+            state.status.hidden = !state.status.textContent;
+        } else if ((definition.descriptionStrong || definition.descriptionEmphasis) && state.status.textContent === description) {
+            writeChartDescription(state.status, definition);
         }
         if (isWallet) {
             const hourly = isActivity && activityMode === 'hourly';

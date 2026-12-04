@@ -205,6 +205,7 @@ export const CATALOGUE = [
     }),
     chart('dex_volume', 'DEX volume', 'activity', 'GRAM', {
         kind: 'stacked-bar', zero: true, row: 'dex-charts', tooltipSort: 'value-desc', showAverage: false,
+        collapseDescription: true,
         stackTotalLabel: 'Priced volume',
         series: [series('stonfi', 'STON.fi'), series('dedust', 'DeDust', 1), series('tonco', 'TONCO', 2),
             series('coffee', 'swap.coffee', 3), series('multiple', 'Multiple DEXs', 4), series('other', 'Other DEXs', 5)],
@@ -219,6 +220,7 @@ export const CATALOGUE = [
     }),
     chart('dex_tvl', 'DEX TVL', 'activity', 'GRAM', {
         kind: 'stacked-bar', zero: true, row: 'dex-charts', closingSnapshot: true, stackTotalLabel: 'TVL', showAverage: false,
+        collapseDescription: true,
         series: [series('stonfi', 'STON.fi'), series('dedust', 'DeDust', 1)],
         description: [
             'Fully priced — each non-zero balance is valued separately in GRAM. For an unevenly weighted pool, we use both balances instead of 2× when another pool confirms the token price at the close.',
