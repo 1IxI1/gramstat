@@ -67,7 +67,7 @@ archive; they must not be mixed with the new stored-balance series.
 
 Add `--gramstat` to the normal indexer command with its `--ch` or `--pg`
 connection. ClickHouse creates the optional Gramstat database and tables when
-the flag is enabled. PostgreSQL migration **1.3.2** creates the Gramstat tables;
+the flag is enabled. PostgreSQL migrations create the Gramstat tables;
 startup with the flag also ensures they exist using the same DDL. The configured
 role needs the corresponding permissions. Configure the flag consistently on
 PostgreSQL leader and standby workers.
@@ -82,12 +82,31 @@ completion condition before acknowledging a leader's batch. For independent
 PostgreSQL backfill use `--no-leader --pg-no-copy`. Missing metrics are repaired without
 `--force`; use `--force` to recompute already-present account deltas.
 
-ClickHouse adds the two block columns at startup. PostgreSQL migration **1.3.2**
-includes them; installations already at 1.3.2 apply it with
-`--rerun-last-migration --no-create-indexes`. Upgrade writers and standby workers
+ClickHouse adds the two block columns at startup. PostgreSQL migration **1.3.3**
+includes the DDL from earlier 1.3.2 releases. Run the current migrator on both
+databases before restarting workers; see [PostgreSQL hot/cold history](#postgresql-hotcold-history).
+Upgrade writers and standby workers
 together. Remove obsolete supply-limit flags from service launchers. Continue
 from the existing checkpoint; historical block-field backfill is opt-in with
 `--force`, not part of this upgrade.
+
+### PostgreSQL hot/cold history
+
+`public.jetton_wallet_states` and `public.nft_item_states` are always written.
+On hot, both use the same `mc_seqno` partition window as `validator_events`.
+`public.validator_round_results` keeps one correctable row per `election_id`
+without partitioning or TTL. All three belong to the hot→cold publication.
+Dropping a hot partition leaves cold rows intact. Use the complete cold history
+for daily views and lifetime owner queries. Standalone PostgreSQL and cold do
+not prune these tables unless configured as a hot writer with positive retention.
+
+For a populated 1.3.2 database follow the indexer's
+[hot/cold upgrade procedure (§4.4)](https://github.com/1IxI1/ton-indexer/blob/gramstat/docs/runbooks/procedures/hot-cold.md).
+Existing daily MVs must be rebound to the new partition roots. Reconcile every
+pre-existing hot row with cold before refreshing an existing subscription or
+enabling retention: skipping initial copy omits old hot-only observations, and
+copying onto overlapping primary keys fails. Schema migration alone cannot
+recover observations that were never indexed.
 
 ### Isolated ClickHouse runs
 
@@ -396,9 +415,8 @@ first-deployment and daily-activity materializations can be added later.
 
 Both indexers write `jetton_wallet_states` in the ordinary database/schema
 (`public` in PostgreSQL), independently of `--gramstat`. PostgreSQL keeps this
-history even when current states are stored in Kvrocks. Migration **1.3.2** creates
-the PostgreSQL history table; an already-applied 1.3.2 needs
-`--rerun-last-migration`. ClickHouse creates its history table at startup.
+history even when current states are stored in Kvrocks. Migration **1.3.3** sets
+up the PostgreSQL range partitions. ClickHouse creates its history table at startup.
 Daily aggregation is optional: neither migration nor indexer creates or schedules
 a daily view. The [Go aggregator](../aggregation.md) can gain a separate history
 handler later; its current `actions` handler does not calculate these counts.
@@ -651,10 +669,9 @@ contract), not latest storage's inferred `real_owner`. Queries about "ever owned
 mean ownership observed at an MC boundary within the indexed coverage.
 
 Storage is unconditional, independently of `--gramstat`. PostgreSQL migration
-**1.3.2** creates `public.nft_item_states` and its partial B-tree `(owner, account)`
+**1.3.3** creates or converts `public.nft_item_states` with its partial B-tree `(owner, account)`
 index for `existing IS TRUE AND owner IS NOT NULL`; history stays in PG with Kvrocks
-enabled and commits atomically with blocks. Rerun an already-applied 1.3.2 with
-`--rerun-last-migration`. CH creates a monthly `ReplacingMergeTree` sorted by
+enabled and commits atomically with blocks. CH creates a monthly `ReplacingMergeTree` sorted by
 `(account, mc_seqno)` and an owner bloom-filter skip index at startup, and writes
 both token histories before blocks. The bloom filter skips granules; it is not a
 B-tree or a measured latency guarantee. Always deduplicate with `FINAL` before
@@ -817,9 +834,8 @@ Toncoin burned at the configured masterchain blackhole address. The legacy
 TON decoder handles both constructors.
 
 ClickHouse adds the columns idempotently at startup. PostgreSQL requires
-`ton-index-postgres-migrate --pg "$PG"` (schema **1.3.2**, all four columns in one
-migration, together with Gramstat tables). If an earlier 1.3.2 was already applied locally, add
-`--rerun-last-migration`. Existing rows retain `NULL` until replayed; parsed
+`ton-index-postgres-migrate --pg "$PG"` (schema **1.3.3** includes all four
+columns, together with Gramstat tables). Existing rows retain `NULL` until replayed; parsed
 values include real zeros where appropriate. To fill an
 already-indexed range, use `--from N --to M --force`; for PostgreSQL also use
 `--no-leader --pg-no-copy` for an independent bounded replay. PostgreSQL upserts

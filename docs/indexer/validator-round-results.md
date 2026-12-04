@@ -91,10 +91,11 @@ scheduler can retry. Results are assembled before any are submitted to storage.
 
 ## Storage and operation
 
-PostgreSQL migration **1.3.2** creates `public.validator_round_results`. An
-installation that already applied this migration can use
-`--rerun-last-migration` to apply its additional DDL. Results commit in the same
-transaction as blocks, including when current-state storage uses Kvrocks.
+PostgreSQL migration **1.3.3** includes `public.validator_round_results` from
+1.3.2. Results commit in the same transaction as blocks, including when
+current-state storage uses Kvrocks. The unpartitioned table is retained in hot
+without TTL and replicated in full to cold; see the
+[hot/cold upgrade procedure](storage.md#postgresql-hotcold-history).
 
 The ClickHouse indexer creates `validator_round_results` at startup and inserts
 results before blocks. Read with `FINAL` to deduplicate repeated indexing.
