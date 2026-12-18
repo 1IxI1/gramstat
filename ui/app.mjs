@@ -737,6 +737,7 @@ function render(group, roundsOnly = false, onlyID) {
             }
             if (!series.length) state.average.append(document.createTextNode('—'));
         } else if (state.average) {
+            state.average.hidden = isActivity && activityMode === 'monthly' && !latest;
             const aggregate = isActivity && series.length && walletsData?.active.average ? {
                 ...walletsData.active.average,
                 total: Math.ceil(activeRange.to/3600000)-Math.floor(activeRange.from/3600000),
@@ -795,7 +796,10 @@ function render(group, roundsOnly = false, onlyID) {
                 id: 'validator-map-snapshot', utime: validatorMap.snapshot.data_through - 1,
                 label: 'Map snapshot', color: 'var(--text)', clamp: true, position: 'bottom',
             }] : []) : definition.annotations,
-            barIntervalSeconds: isActivity && activityMode !== 'monthly' ? (activityMode === 'hourly' ? 3600 : 86400) : undefined,
+            kind: isActivations && dates.length <= 2 ? 'stacked-bar' : definition.kind,
+            barIntervalSeconds: isActivations ? 86400 : isActivity && activityMode !== 'monthly' ? (activityMode === 'hourly' ? 3600 : 86400) : undefined,
+            emptyMessage: isActivity && activityMode === 'monthly' && !activityError && !walletsError
+                ? 'No complete month available' : undefined,
             averageUnit: isSection ? (monthly ? '/month' : '/day') : definition.averageUnit,
             rangeStart: monthly && dates.length ? Date.parse(`${dates[0]}T00:00:00Z`) : activeRange?.from,
             rangeEnd: lastMonth ? Date.UTC(lastMonth.getUTCFullYear(), lastMonth.getUTCMonth() + 1, 1) : activeRange?.to,

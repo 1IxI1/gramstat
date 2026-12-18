@@ -6,6 +6,13 @@ const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maxi
 let nextChartId = 0;
 let axisMeasureContext;
 
+// Keep the UTC bucket's identity for tooltips and averages. Its plotted
+// position belongs to the part of that bucket inside the requested window.
+export function visibleBucket(start, intervalEnd, from, to) {
+    const clamp = t => Math.max(from, Math.min(to, t));
+    return [clamp(start), clamp(intervalEnd)];
+}
+
 export function formatValue(value, unit = '') {
     if (!Number.isFinite(value)) return 'No reading';
     return `${exactNumber.format(value)}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`;
@@ -313,10 +320,10 @@ export class TimeChart {
             const date = new Date(timestamps[index]);
             const end = this.config.calendarMonths ? Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1)
                 : timestamps[index] + this.config.barIntervalSeconds * 1000;
-            return [Math.max(timeStart,timestamps[index]), Math.min(timeEnd,end)];
+            return visibleBucket(timestamps[index], end, timeStart, timeEnd);
         };
         const intervalBars = this.config.kind.includes('bar') && (this.config.calendarMonths || this.config.barIntervalSeconds > 0);
-        const plottedTime = (index) => intervalBars || this.config.calendarMonths
+        const plottedTime = (index) => this.config.barIntervalSeconds > 0 || this.config.calendarMonths
             ? (bucketBounds(index)[0]+bucketBounds(index)[1])/2 : timestamps[index];
         const x = (index) =>
             timeScale && span > 0
@@ -385,7 +392,7 @@ export class TimeChart {
                 node(
                     'text',
                     { x: width / 2, y: height / 2, 'text-anchor': 'middle', class: 'chart-empty' },
-                    this.config.loading ? 'Loading readings…' : this.config.allSeriesHidden ? 'All series hidden' : 'No readings in this period',
+                    this.config.loading ? 'Loading readings…' : this.config.allSeriesHidden ? 'All series hidden' : this.config.emptyMessage || 'No readings in this period',
                 ),
             );
         } else if (this.config.kind.includes('bar')) {

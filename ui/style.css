@@ -582,6 +582,7 @@ h3 {
     overflow-wrap: anywhere;
 }
 .average-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; }
+.chart-average[hidden] { display: none; }
 .activity-average { flex-wrap: wrap; gap: 5px 12px; }
 .activity-average-item { display: inline-flex; align-items: center; gap: 5px; }
 .chart-svg {

@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { walletSeries, dailyAverage, observationPeriodLabel } from './data.mjs';
-import { buildRows } from './charts.mjs';
+import { buildRows, visibleBucket } from './charts.mjs';
 import { WALLET_REGISTRY_SHA256 } from './wallet-registry.mjs';
+
+test('daily activation geometry clips both UTC days in a rolling 24-hour window', () => {
+    const day = 86400000, from = day - 7*60000, to = from + day;
+    assert.deepEqual(visibleBucket(0, day, from, to), [from, day]);
+    assert.deepEqual(visibleBucket(day, 2*day, from, to), [day, to]);
+    assert.deepEqual(visibleBucket(0, day, 1000, 9000), [1000, 9000]);
+    assert.deepEqual(visibleBucket(0, day, day, 2*day), [day, day]);
+});
 
 test('activity mean uses every hour rather than sampled plot points', () => {
     const mean = dailyAverage(['sample'], {exact:{sample:'7'}}, {sum:'10',count:2,total:3});
