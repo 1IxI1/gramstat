@@ -108,7 +108,7 @@ rows by Gramstat; missing inputs and unknown Stars quantities remain unknown.
 | `swaps_users` | Distinct non-null swap `source` addresses across all DEXes; receiver differences do not matter |
 | `liquid_staking_deposits` | Deposit count summed over the four selected pools; `amount_nanoton` holds their total deposit amount |
 | `liquid_staking_deposits_<pool>` | Per-pool count and `amount_nanoton`; `<pool>` is `tonstakers`, `stakee`, `kton`, or `sgram` |
-| `ton_dns_mints` | Successful `nft_mint` actions whose `asset` is the mainnet `.ton` collection |
+| `ton_dns_mints` | New `.ton` items identified by a mint or a deployment paired with an initial auction bid |
 | `telegram_stars_purchases` | Successful TON/USDT payments to the selected Fragment address with a Stars comment; includes unknown quantities |
 
 The UTC day is derived from `start_utime`. Child actions are included, so a
@@ -119,8 +119,10 @@ unknown endpoints are excluded from distinct counts but their successful
 transfers still count.
 Historical availability of child actions depends on the classifier's coverage.
 
-Swaps are counted as classified actions, not their individual hops. DEX keys are
-the source's `(jetton_swap_data).dex`, preserving versions such as `stonfi_v2`
+Swaps are counted once per classified action. The compact classifier stores
+the DEX name and staking provider in `payload.protocol` (codec 1, field 84).
+For rows without a payload the aggregator reads `(jetton_swap_data).dex` or
+`(staking_data).provider`. DEX keys preserve versions such as `stonfi_v2`
 and `dedust_v2`; absent/empty names use `unknown`. New DEX labels are included
 automatically. Daily unique swap users are calculated directly, never by summing
 per-DEX unique counts.
@@ -145,7 +147,11 @@ counts and other known pool sums remain available. Empty pools have count/sum ze
 
 DNS mints filter the collection in `asset`:
 `0:B774D95EB20543F186C06B371AB88AD704F7E256130CAF96189368A7D0CB6CCF`.
-They count mint actions, not auction completions, sales or renewals.
+Count an explicit `nft_mint` once. The newer classifier can report the initial
+auction bid in its place. Count that bid only with a successful `contract_deploy`
+from the collection to the same NFT (`asset_secondary`) in the same trace and
+UTC day. An explicit mint takes precedence. Later bids, sales and renewals
+without a deployment add nothing. Deployments remain excluded from Total actions.
 
 The [Stars distribution](metrics/stars.md) stores both purchase counts and Stars
 quantities per exact purchase size, payment asset and standard/prepaid product.

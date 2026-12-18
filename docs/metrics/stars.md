@@ -12,7 +12,10 @@ A purchase is one successful payment action addressed to mainnet Fragment:
 
 `0:852443F8599FE6A5DA34FE43049AC4E0BEB3071BB2BFB56635EA9421287C283A`
 
-Supported payments:
+For compact actions, decode the top-level `comment` (MessagePack codec 1,
+field 13) and skip encrypted comments (field 14). Ignore any repeated text in
+the forwarded body. For rows without a payload, read the legacy fields below.
+Both formats use the same recipient and asset checks:
 
 - `ton_transfer`: comment from `(ton_transfer_data).content`.
 - `jetton_transfer`: comment from `(jetton_transfer_data).comment`, with the
@@ -87,8 +90,9 @@ and `50.0` belong to the same bucket. The exact parser is in
   later refresh recalculates it. Late-completing traces are included through the
   snapshot's source MC; requested start/end times apply to action start time.
 
-SQL groups identical `(hour, asset, product, quantity/status, paid)` payments before
-transport. Go sorts exact rational prices and compares cross-products using big
+Go groups identical `(hour, asset, product, quantity/status, paid)` payments
+across both formats before filtering, including within a transition hour.
+It sorts exact rational prices and compares cross-products using big
 integers: no floats, rounding or inferred Stars quantities. Group weights are
 `paid * purchases`, not Stars quantities or payment counts.
 
@@ -116,9 +120,9 @@ with `FINAL`. `ReplacingMergeTree(calculated_at)` replaces the entire array, so
 removed sizes, currencies or unknown buckets cannot remain as stale chart entries.
 The view `gramstat.telegram_stars_buckets` expands only the latest snapshots.
 
-The existing `actions` SQL adds grouped Stars payments while retaining **one scan
-through the actions MC index**. It materializes parsed comments to evaluate the
-regex once per candidate, not once per aggregation expression. All existing
+The `actions` SQL streams candidate Fragment payments alongside daily counts
+using **one scan through the actions MC index**. Go parses each candidate
+comment once. All existing
 metrics are collected in the same read-only, repeatable-read transaction.
 
 The handler writes the full distribution first, then publishes
