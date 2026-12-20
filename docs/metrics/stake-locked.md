@@ -30,7 +30,8 @@ The classification sources are separate from principal:
   Classification is bounded by each round's observed `data_through`; the
   round start is the graph's x-axis, not a claim that telemetry was already
   available at that exact activation second. ISP identifies hosting, not the
-  ultimate beneficiary of the stake.
+  ultimate beneficiary of the stake. Verified Telegram Liquid Staking
+  positions are assigned to the pool even when the ISP also matches.
 * **Pool-contract group**: a matching round-specific Session Stats type,
   reconciled by interval, index, pubkey, ADNL, weight and holder. Official
   affiliation is **not** a condition for inclusion.
@@ -50,7 +51,7 @@ whales_proxy is liquid staking**. `pools_nanogram` is deliberately neutral:
 it measures selected principal of these implementations, including validator
 self-collateral, rather than exclusively LST-customer-funded capital.
 
-Telegram and pool categories must not overlap. An overlap keeps the total
+Telegram and pool categories must not overlap. An unresolved overlap keeps the total
 but suppresses all three category totals with `overlapping_attribution`.
 If either round has no type or ISP attribution, category totals are NULL,
 not zero; the independently verified total can still be present. Individual
@@ -81,6 +82,7 @@ contract family cannot inherit a cached affiliation.
 | --- | --- | --- |
 | Tonstakers | `EQCkWxfyhAkim3g2DjKQQg8T5P4g-Q1-K_jErGcDJZ4i-vqR` | Controller static data matches the [official pool](https://tonstakers.com/faq/en/article/official-tonstakers-links) |
 | Stakee | `EQD2_4d91M4TVbEBVyBF8J1UwpMJc361LKVCz6bBlffMW05o` | Same static layout matches the [Stakee pool](https://stakee.com/) |
+| Telegram Liquid Staking | `EQCPzr5yEMsRQXs4NJv9rOKPcTuhFHnnRIPWEbyH_2uV8r3f` | Reviewed controller code, parent pool and reconstructed StateInit matching the elected holder |
 | Hipo | `EQCLyZHP4Xe8fpchQz76O-_RmUhaVc_9BAoGyJrwJrcbz2eZ` | Reconstructed initial state with the official treasury hashes to the actual holder address |
 | Whales wsTON | `EQB0SoxuGDx5qjVt0P_bPICFeWdFLBmVopHhjgfs0q-wsTON` | Two proxies from the [official liquid-pool page](https://tonwhales.com/staking/liquid) |
 
@@ -89,6 +91,7 @@ Reviewed on-chain holder code hashes:
 | Family | Code cell hash, hex |
 | --- | --- |
 | Standard liquid-staking controller | `dd3ce98db487c7585803933bffba7a57eb4e663099059d08b83db0b4ce060793` |
+| Telegram Liquid Staking controller | `92691539d8fbbe1167b2ab1a0434dfa64113c11cf91fe22788e87ea34bdbf311` |
 | Hipo loan | `56fb96fc4b9051deecfce8b04ce3c888990ba80fe6bd07154e351506ee9907a0` |
 | Whales proxy | `6097b64a3b9db526a6b26497afeae3f224a8f639d37b6534d46df21fe0589c21` |
 
@@ -100,6 +103,21 @@ The observation table records original response digests and MC identities.
 From the aggregator checkout, `go run ./cmd/gramstat-stake-registry --capture capture.jsonl` rechecks every
 captured state without writing anything; add `--publish` to import the verified
 observations using `GRAMSTAT_CH_*`. It generates no source files.
+
+### Telegram Liquid Staking
+
+The first selected position is in round `1795903240` (2026-11-28 22:00:40 UTC).
+Session Stats currently reports these controllers as `other`. For such holders,
+indexed successful deployments by the Telegram pool identify candidates. The
+resolver checks the code and static pool address at the verified round anchor,
+then reconstructs the [initial controller state](https://github.com/ton-blockchain/liquid-staking-contract/blob/main/contracts/address_calculations.func)
+with 548 zero bits and the immutable identity reference. The resulting masterchain
+address must equal the elected stake holder. Verified identities are cached.
+
+The displayed principal includes the validator's collateral. The two-round
+calculation moves those positions from Telegram or Others into the pool subtotal
+once, preserving their ISP observations. Neither deposits, idle pool balances,
+loans nor stGram supply are added to the Elector total.
 
 ### Hipo address derivation
 

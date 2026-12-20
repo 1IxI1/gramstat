@@ -288,7 +288,9 @@ existing source result budget; a round crossing a chunk boundary appears once.
 
 The UI replaces Telegram share / Liquid staking share with **Total Stake Locked**:
 stepped areas for Telegram, each protocol/`-like` entry in `locked_pool_breakdown`,
-and Others, plus an independent Total line. Confirmed protocol names and
+and Others, plus an independent Total line. `Telegram Liquid Staking` is a pool
+entry. Its verified positions are excluded from `locked_telegram_nanogram`,
+which uses the Telegram Messenger ISP attribution. Confirmed protocol names and
 unconfirmed `-like` categories have separate colors, legend controls and exact
 tooltip rows. Their sum must match `locked_pools_nanogram`; the aggregate is not
 added as another layer. An absent label in a reconciled breakdown is zero;

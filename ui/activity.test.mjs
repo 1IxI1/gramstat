@@ -2,6 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthlyActivity, dailyAverage, readObservedMetrics } from './data.mjs';
 import { periodDates } from './catalogue.mjs';
+import { exactStackTotal } from './charts.mjs';
+
+test('Telegram Liquid Staking has separate exact deposit and GRAM series from launch', () => {
+    const period = { from: '2026-11-27', to: '2026-11-30' };
+    const daily = periodDates(period.from, period.to).flatMap(day => [
+        { metric: 'liquid_staking_deposits', day, value: day === period.from ? '1' : '2' },
+        ...['tonstakers', 'stakee', 'kton', 'sgram'].map((pool, i) => ({
+            metric: `liquid_staking_deposits_${pool}`, day, value: i ? '0' : '1', amount_nanoton: i ? '0' : '1000000001',
+        })),
+    ]);
+    daily.push({ metric: 'liquid_staking_deposits_telegram', day: '2026-11-28', value: '1', amount_nanoton: '12000000000', is_partial: 1 });
+    const { metrics, dates } = readObservedMetrics({ ...fixture(), period, daily });
+    for (const [id, totals] of [['liquid_staking_deposits', ['1', '2', null]], ['lst_amount', ['1.000000001', '13.000000001', null]]]) {
+        const { series } = metrics[id];
+        const telegram = series.find(s => s.id === 'telegram');
+        assert.equal(telegram.label, 'Telegram Liquid Staking');
+        assert.equal(telegram.partial[dates[1]], true);
+        assert.deepEqual(dates.map((day, i) => exactStackTotal(series, day, i)), totals);
+    }
+});
 
 function fixture() {
     const period = { from: '2024-02-01', to: '2024-03-01' };

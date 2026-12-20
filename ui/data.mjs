@@ -349,8 +349,17 @@ export function readObservedMetrics(data, { includeActions = true } = {}) {
         for (const type of ['jetton', 'nft'])
             if ([`${type}_senders`, `${type}_receivers`].includes(r.metric))
                 put(`${type}_users`, r.metric, r.day, r.value, 0, detail, Boolean(r.is_partial));
-        if (r.metric.startsWith('liquid_staking_deposits_'))
-            put('lst_amount', r.metric.slice('liquid_staking_deposits_'.length), r.day, r.amount_nanoton, 9, detail, Boolean(r.is_partial));
+        if (r.metric.startsWith('liquid_staking_deposits_')) {
+            const pool = r.metric.slice('liquid_staking_deposits_'.length);
+            put('liquid_staking_deposits', pool, r.day, r.value, 0, detail, Boolean(r.is_partial));
+            put('lst_amount', pool, r.day, r.amount_nanoton, 9, detail, Boolean(r.is_partial));
+        }
+        // Earlier publications cover the four pools that existed then. A
+        // missing Telegram publication after launch must leave a gap.
+        if (r.metric === 'liquid_staking_deposits' && r.day < '2026-11-28' && decimal(r.value) !== null) {
+            put('liquid_staking_deposits', 'telegram', r.day, '0', 0, detail, Boolean(r.is_partial));
+            put('lst_amount', 'telegram', r.day, '0', 9, detail, Boolean(r.is_partial));
+        }
         if (r.metric === 'swaps_total')
             for (const dex of dexes) put('swaps_dex', dex, r.day, String(r.breakdown?.[dex] ?? '0'), 0, detail, Boolean(r.is_partial));
         const version = volumeVersions.indexOf(r.metric);

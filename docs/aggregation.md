@@ -106,8 +106,8 @@ rows by Gramstat; missing inputs and unknown Stars quantities remain unknown.
 | `nft_transfers` | Successful `nft_transfer` action rows |
 | `swaps_total` | Successful `jetton_swap` actions; `breakdown` contains counts by DEX |
 | `swaps_users` | Distinct non-null swap `source` addresses across all DEXes; receiver differences do not matter |
-| `liquid_staking_deposits` | Deposit count summed over the four selected pools; `amount_nanoton` holds their total deposit amount |
-| `liquid_staking_deposits_<pool>` | Per-pool count and `amount_nanoton`; `<pool>` is `tonstakers`, `stakee`, `kton`, or `sgram` |
+| `liquid_staking_deposits` | Deposit count summed over the five selected pools; `amount_nanoton` holds their total deposit amount |
+| `liquid_staking_deposits_<pool>` | Per-pool count and `amount_nanoton`; `<pool>` is `tonstakers`, `stakee`, `kton`, `sgram`, or `telegram` |
 | `ton_dns_mints` | New `.ton` items identified by a mint or a deployment paired with an initial auction bid |
 | `telegram_stars_purchases` | Successful TON/USDT payments to the selected Fragment address with a Stars comment; includes unknown quantities |
 
@@ -136,12 +136,20 @@ these **mainnet destination pools**:
 | `stakee` | `0:F6FF877DD4CE1355B101572045F09D54C29309737EB52CA542CFA6C195F7CC5B` |
 | `kton` | `0:3D1F01190FFB4E35F573EA5252D0F54A479BE2122106CA3F40B907B01905675C` |
 | `sgram` | `0:9FE32DD92875447A6B83D031D0230C539752152B660D4A056797BE9AD2E396D5` |
+| `telegram` | `0:8FCEBE7210CB11417B38349BFDACE28F713BA11479E74483D611BC87FF6B95F2` |
 
-`sgram` is the pool whose token metadata names it Liquid GRAM. This is the
-selected four-pool series, not total coverage of every liquid-staking protocol.
+Telegram Liquid Staking first accepted deposits on 2026-11-28 UTC. Its stGram
+jetton master is `0:59A68C9F29D93A333252DD1F6C6FBCB9AC6BC5AC975147D8AC7D662C0F30D49D`.
+The separate `sgram` pool issues Liquid GRAM. Both daily charts show each pool.
+On covered days before launch Telegram contributes zero. From launch onward,
+a missing pool row leaves a gap. The action count already includes eligible
+`stake_deposit` operations and is independent of the selected pools.
+
 Ethena, nominator pools, JVault, Coffee staking and unlisted destinations are
-excluded. Amounts are `SUM(actions.amount)` in exact nanoTON; the current family
-detector already subtracts a 1 TON deposit fee. No fee is subtracted again.
+excluded. Amounts use `actions.amount` in integer nanograms. The classifier
+already excludes the 1 GRAM attached for processing; unused funds can return to
+the sender. For example, sending 13 GRAM for a 12 GRAM deposit counts once
+and adds 12 GRAM, independently of the number of tokens minted.
 An unknown amount makes that pool's daily sum and the total sum NULL, while
 counts and other known pool sums remain available. Empty pools have count/sum zero.
 

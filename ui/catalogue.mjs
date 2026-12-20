@@ -3,12 +3,17 @@ const palette = [COLORS.blue, COLORS.green, COLORS.red, '#9b88ad', 'light-dark(#
 export const colorAt = (i) => palette[i % palette.length];
 const series = (id, label, i = 0) => ({ id, label, color: colorAt(i), demo: false });
 const stakePoolColors = {
+    'Telegram Liquid Staking': 'light-dark(#087fcb, #49b5fa)',
     Tonstakers: '#27956a', 'Tonstakers-like': 'light-dark(#468d70, #80b59f)',
     Stakee: '#2c92bd', 'Stakee-like': 'light-dark(#4488a5, #85bbd1)',
     Hipo: 'light-dark(#a2763c, #c4873e)', 'Hipo-like': 'light-dark(#9f783f, #dfb67d)',
     Bemo: '#bd6782', 'Bemo-like': 'light-dark(#ad617e, #dca2b5)',
     'Whales wsTON': '#6369b6', 'Whales-like': 'light-dark(#747aad, #a4a8d4)',
 };
+const liquidPools = [
+    ['tonstakers', 'Tonstakers'], ['stakee', 'Stakee'], ['kton', 'KTON'], ['sgram', 'sGRAM'],
+    ['telegram', 'Telegram Liquid Staking'],
+].map(([id, label], i) => ({ ...series(id, label, i), color: stakePoolColors[label] ?? colorAt(i) }));
 // Protocol names and -like labels are distinct prepared categories. Keep their
 // IDs, order and colors stable when the selected date range changes.
 export function stakePoolSeries(labels) {
@@ -151,23 +156,24 @@ export const CATALOGUE = [
             { ...series('others', 'Others'), color: '#8a9da9', fillOpacity: 0.3 },
             { ...series('total', 'Total'), color: 'var(--text)', overlay: true },
         ],
-        description: 'Stakes remain locked after a validation round ends, so validators need separate funds for consecutive rounds. To show the total capital committed to staking, this chart adds the selected stakes of the current and previous rounds, treating each stake as locked for two full rounds.\n\nLiquid Staking is broken down by protocol and contract type. Protocol names indicate confirmed affiliation; the “-like” suffix indicates a recognized staking contract type whose protocol affiliation has not yet been confirmed. Amounts include validators’ own collateral.\n\nOthers is the total stake selected by the Elector across both rounds, minus the amounts attributed to Telegram and Liquid Staking.',
+        description: 'Stakes remain locked after a validation round ends, so validators need separate funds for consecutive rounds. To show the total capital committed to staking, this chart adds the selected stakes of the current and previous rounds, treating each stake as locked for two full rounds.\n\nTelegram Liquid Staking shows the selected stake of verified pool controllers, including validators’ own collateral. Telegram covers other validators hosted on the Telegram Messenger network. Hosting alone does not establish ownership.\n\nProtocol names indicate confirmed affiliation. The “-like” suffix marks a recognized staking contract type whose protocol affiliation has not yet been confirmed. Others includes all remaining selected stake.',
         descriptionStrong: 'total capital committed to staking',
         descriptionEmphasis: 'yet',
         stakeRegistry: true,
     }),
     chart('liquid_staking_deposits', 'Liquid staking deposits', 'validator', '', {
-        kind: 'bar', zero: true, activityAverage: true, layout: 'half',
-        description: 'Number of successful deposits into Tonstakers, Stakee, KTON, and sGRAM. Counts deposits, not unique depositors.',
+        kind: 'stacked-bar', zero: true, integer: true, activityAverage: true, layout: 'half',
+        series: liquidPools,
+        description: 'Successful deposits into the five selected pools. Each deposit counts once, including repeat deposits by the same wallet. Telegram Liquid Staking starts on 28 November 2026.',
     }),
     chart('lst_amount', 'Liquid stakes deposited', 'validator', 'GRAM', {
-        description: 'Total GRAM deposited into Tonstakers, Stakee, KTON, and sGRAM. Withdrawals are not subtracted. Purchases and transfers of liquid-staking tokens are not counted.',
+        description: 'GRAM deposited into the five selected pools before withdrawals. Telegram Liquid Staking issues stGram. Purchases and transfers of staking tokens are excluded.',
         kind: 'stacked-bar',
         zero: true,
         activityAverage: true,
         layout: 'half',
-        series: ['tonstakers', 'stakee', 'kton', 'sgram'].map((id, i) => series(id, id, i)),
-        note: 'Selected four pools. A pool with unknown deposit amounts stays unknown.',
+        series: liquidPools,
+        note: 'A pool with unknown deposit amounts stays unknown.',
     }),
     chart('actions_total', 'Total actions', 'activity', '', {
         kind: 'stacked-area', zero: true, integer: true, layout: 'full', tooltipSort: 'value-desc', tooltipShare: true,
